@@ -42,15 +42,17 @@ patch_context()
 from OpenSSL.SSL import Context, Connection, TLSv1_2_METHOD
 
 PSK_MAP = {
-    b'pre_shared_key_identity': b'pre_shared_key',
+    b"pre_shared_key_identity": b"pre_shared_key",
 }
+
 
 def server_callback(conn, client_identity):
     return PSK_MAP[client_identity]
 
+
 ctx = Context(TLSv1_2_METHOD)
-ctx.set_cipher_list(b'PSK')
-ctx.use_psk_identity_hint(b'pre_shared_key_identity_hint')
+ctx.set_cipher_list(b"PSK")
+ctx.use_psk_identity_hint(b"pre_shared_key_identity_hint")
 ctx.set_psk_server_callback(server_callback)
 server = Connection(ctx)
 ```
@@ -68,11 +70,13 @@ server = Connection(ctx)
 ```python
 from OpenSSL.SSL import Context, Connection, TLSv1_2_METHOD
 
+
 def client_callback(conn, identity_hint):
-    return (b'pre_shared_key_identity', b'pre_shared_key')
+    return (b"pre_shared_key_identity", b"pre_shared_key")
+
 
 ctx = Context(TLSv1_2_METHOD)
-ctx.set_cipher_list(b'PSK')
+ctx.set_cipher_list(b"PSK")
 ctx.set_psk_client_callback(client_callback)
 client = Connection(ctx)
 ```

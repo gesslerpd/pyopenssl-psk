@@ -1,5 +1,13 @@
-from OpenSSL.SSL import Context, Connection, _ffi, _lib
-from OpenSSL.SSL import _CallbackExceptionHelper, _text_to_bytes_and_warn, wraps, _openssl_assert
+from OpenSSL.SSL import (
+    Connection,
+    Context,
+    _CallbackExceptionHelper,
+    _ffi,
+    _lib,
+    _openssl_assert,
+    _text_to_bytes_and_warn,
+    wraps,
+)
 
 
 class _PskServerHelper(_CallbackExceptionHelper):
@@ -21,14 +29,10 @@ class _PskServerHelper(_CallbackExceptionHelper):
                 # returning an empty string signifies a failed handshake
                 psk_str = callback(conn, client_identity)
 
-                psk_str = _text_to_bytes_and_warn(
-                    "psk",
-                    psk_str
-                )
+                psk_str = _text_to_bytes_and_warn("psk", psk_str)
 
                 if not isinstance(psk_str, bytes):
-                    raise TypeError("Client PSK "
-                                    "must be a bytestring.")
+                    raise TypeError("Client PSK must be a bytestring.")
 
                 psk_str_len = len(psk_str)
 
@@ -43,7 +47,7 @@ class _PskServerHelper(_CallbackExceptionHelper):
 
         self.callback = _ffi.callback(
             "unsigned int(*)(SSL *, const char *, unsigned char *, unsigned int)",
-            wrapper
+            wrapper,
         )
 
 
@@ -62,32 +66,24 @@ class _PskClientHelper(_CallbackExceptionHelper):
 
                 if hint == _ffi.NULL:
                     # identity hint empty if NULL pointer
-                    identity_hint = b''
+                    identity_hint = b""
                 else:
                     identity_hint = _ffi.string(hint)
 
                 psk_identity, psk_str = callback(conn, identity_hint)
 
-                psk_identity = _text_to_bytes_and_warn(
-                    "psk_identity",
-                    psk_identity
-                )
+                psk_identity = _text_to_bytes_and_warn("psk_identity", psk_identity)
 
                 if not isinstance(psk_identity, bytes):
-                    raise TypeError("Client PSK identity "
-                                    "must be a bytestring.")
+                    raise TypeError("Client PSK identity must be a bytestring.")
 
                 psk_identity_len = len(psk_identity)
                 assert psk_identity_len <= max_identity_len
 
-                psk_str = _text_to_bytes_and_warn(
-                    "psk",
-                    psk_str
-                )
+                psk_str = _text_to_bytes_and_warn("psk", psk_str)
 
                 if not isinstance(psk_str, bytes):
-                    raise TypeError("Client PSK "
-                                    "must be a bytestring.")
+                    raise TypeError("Client PSK must be a bytestring.")
 
                 psk_str_len = len(psk_str)
                 assert psk_str_len <= max_psk_len
@@ -102,7 +98,7 @@ class _PskClientHelper(_CallbackExceptionHelper):
 
         self.callback = _ffi.callback(
             "unsigned int (*)(SSL *, const char *, char *, unsigned int, unsigned char *, unsigned int)",
-            wrapper
+            wrapper,
         )
 
 
@@ -118,9 +114,7 @@ def use_psk_identity_hint(self, hint):
     if not isinstance(hint, bytes):
         raise TypeError("hint must be a byte string.")
 
-    _openssl_assert(
-        _lib.SSL_CTX_use_psk_identity_hint(self._context, hint) == 1
-    )
+    _openssl_assert(_lib.SSL_CTX_use_psk_identity_hint(self._context, hint) == 1)
 
 
 def set_psk_server_callback(self, callback):
@@ -140,10 +134,7 @@ def set_psk_server_callback(self, callback):
 
     self._psk_server_helper = _PskServerHelper(callback)
     self._psk_server_callback = self._psk_server_helper.callback
-    _lib.SSL_CTX_set_psk_server_callback(
-        self._context,
-        self._psk_server_callback
-    )
+    _lib.SSL_CTX_set_psk_server_callback(self._context, self._psk_server_callback)
 
 
 def set_psk_client_callback(self, callback):
@@ -164,10 +155,7 @@ def set_psk_client_callback(self, callback):
 
     self._psk_client_helper = _PskClientHelper(callback)
     self._psk_client_callback = self._psk_client_helper.callback
-    _lib.SSL_CTX_set_psk_client_callback(
-        self._context,
-        self._psk_client_callback
-    )
+    _lib.SSL_CTX_set_psk_client_callback(self._context, self._psk_client_callback)
 
 
 def patch_context():

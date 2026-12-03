@@ -1,0 +1,51 @@
+[project]
+name = "pyopenssl-psk"
+version = "1.0.0"
+description = "Add PSK support to pyOpenSSL"
+readme = "README.md"
+license = "Apache-2.0"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+requires-python = ">=3.9"
+keywords = [
+    "pyopenssl",
+    "openssl",
+    "psk",
+]
+authors = [
+    { name = "gesslerpd", email = "gesslerpd@users.noreply.github.com" },
+]
+dependencies = [
+    "pyOpenSSL",
+    # Needed for the FFI/LIB bindings used by the PSK callbacks.
+    "cryptography>2.2.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/gesslerpd/pyopenssl-psk"
+Repository = "https://github.com/gesslerpd/pyopenssl-psk"
+Issues = "https://github.com/gesslerpd/pyopenssl-psk/issues"
+
+[build-system]
+requires = ["uv-build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "openssl_psk"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "pytest-cov>=6.2.1",
+    "ruff>=0.12.8",
+]
