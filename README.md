@@ -2,7 +2,7 @@
 
 Add PSK support to pyOpenSSL.
 
-**Note:** PSK support is available in Python 3.13+. For more information, refer to the [official Python documentation](https://docs.python.org/3/library/ssl.html).
+**Note:** Python's standard-library [`ssl` PSK callbacks](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.set_psk_client_callback) were added in Python 3.13. This package provides a separate [PyOpenSSL API](https://www.pyopenssl.org/en/stable/api/ssl.html#OpenSSL.SSL.Context) and supports Python 3.9+.
 
 ## Installation
 
@@ -12,11 +12,14 @@ $ pip install pyopenssl-psk
 
 ## API
 
+These methods extend [PyOpenSSL's `Context`](https://www.pyopenssl.org/en/stable/api/ssl.html#OpenSSL.SSL.Context); they are not drop-in replacements for Python's [standard-library PSK callbacks](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.set_psk_client_callback). They use a PyOpenSSL `Connection`, `bytes`, and OpenSSL's [legacy PSK callbacks](https://docs.openssl.org/3.5/man3/SSL_CTX_set_psk_client_callback/).
+
 ### Patch Method
 
 - `patch_context()`
 
   Add PSK related methods to the `OpenSSL.SSL.Context` class.
+  It does not expose OpenSSL's separate [session-based PSK callbacks](https://docs.openssl.org/3.5/man3/SSL_CTX_set_psk_client_callback/) for TLS 1.3.
 
 ```python
 from openssl_psk import patch_context
@@ -26,9 +29,11 @@ patch_context()
 
 ### Server Methods
 
-- `Context.use_psk_identity_hint(hint: bytes) -> None` ([docs](https://www.openssl.org/docs/manmaster/man3/SSL_CTX_use_psk_identity_hint.html)) ([stdlib ssl](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.use_psk_identity_hint))
+- `Context.use_psk_identity_hint(hint: bytes) -> None` ([docs](https://www.openssl.org/docs/manmaster/man3/SSL_CTX_use_psk_identity_hint.html)) ([stdlib `identity_hint` parameter](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.set_psk_server_callback))
 
   Set the server PSK identity hint.
+  Unlike the standard-library API, this is a separate method and takes `bytes`;
+  the standard library takes a `str | None` hint in `set_psk_server_callback()`.
 
 - `Context.set_psk_server_callback(callback: server_callback) -> None` ([docs](https://www.openssl.org/docs/manmaster/man3/SSL_CTX_set_psk_server_callback.html)) ([stdlib ssl](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.set_psk_server_callback))
   
@@ -37,6 +42,8 @@ patch_context()
   `server_callback(connection: Connection, client_identity: bytes) -> psk: bytes`
 
   User provided callback function to populate the connection PSK.
+  The standard-library callback receives only a `str | None` identity and
+  returns a bytes-like PSK.
 
 ```python
 from OpenSSL.SSL import Context, Connection, TLSv1_2_METHOD
@@ -66,6 +73,8 @@ server = Connection(ctx)
   `client_callback(connection: Connection, identity_hint: bytes) -> tuple(psk_identity: bytes, psk: bytes)`
 
   User provided callback function to populate the connection PSK identity and PSK.
+  The standard-library callback receives only a `str | None` hint and returns
+  a `str | None` identity with a bytes-like PSK.
 
 ```python
 from OpenSSL.SSL import Context, Connection, TLSv1_2_METHOD
