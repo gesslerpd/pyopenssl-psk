@@ -1,9 +1,18 @@
+import gc
+
 import pytest
 from OpenSSL.SSL import Connection, Context, Error, TLSv1_2_METHOD, WantReadError
 
 from openssl_psk import patch_context
+from openssl_psk._psk import _fallback_openssl_assert
 
 patch_context()
+
+
+def callback_exception_type(conn, current_exception):
+    if hasattr(conn, "_callback_problems"):
+        return current_exception
+    return Error
 
 
 def interact_in_memory(client_conn, server_conn):
@@ -110,7 +119,7 @@ class TestPSK:
         }
 
         def server_callback(conn, client_identity):
-            return PSK_MAP[client_identity]
+            return PSK_MAP.get(client_identity, b"")
 
         for identity, secret in PSK_MAP.items():
 
@@ -149,6 +158,78 @@ class TestPSK:
         with pytest.raises(TypeError):
             self._client_connection(callback=3)
 
+    def test_fallback_openssl_assert(self):
+        _fallback_openssl_assert(True)
+
+        with pytest.raises(Error, match="Failed to set the PSK identity hint"):
+            _fallback_openssl_assert(False)
+
+    @pytest.mark.parametrize("failing_side", ["client", "server"])
+    def test_callback_exception_is_reraised(self, failing_side):
+        error = RuntimeError("PSK callback failed")
+
+        def failing_callback(*args):
+            raise error
+
+        client_callback = (
+            failing_callback
+            if failing_side == "client"
+            else lambda *args: (b"identity", b"psk")
+        )
+        server_callback = (
+            failing_callback if failing_side == "server" else lambda *args: b"psk"
+        )
+
+        client = self._client_connection(callback=client_callback)
+        server = self._server_connection(callback=server_callback)
+
+        failing_connection = client if failing_side == "client" else server
+        expected_error = callback_exception_type(failing_connection, RuntimeError)
+        with pytest.raises(expected_error) as exc_info:
+            handshake_in_memory(client, server)
+        if expected_error is RuntimeError:
+            assert str(exc_info.value) == "PSK callback failed"
+
+    def test_registered_callbacks_remain_alive_after_gc(self):
+        client_context = Context(TLSv1_2_METHOD)
+        client_context.set_psk_client_callback(lambda conn, hint: (b"identity", b"psk"))
+        client_context.set_cipher_list(b"PSK")
+
+        server_context = Context(TLSv1_2_METHOD)
+        server_context.use_psk_identity_hint(b"identity_hint")
+        server_context.set_psk_server_callback(lambda conn, identity: b"psk")
+        server_context.set_cipher_list(b"PSK")
+
+        client = Connection(client_context)
+        server = Connection(server_context)
+        gc.collect()
+
+        handshake_in_memory(client, server)
+
+    def test_oversized_callback_values_are_rejected(self):
+        callbacks = [
+            (
+                lambda *args: (b"i" * 1024, b"psk"),
+                lambda *args: b"psk",
+            ),
+            (
+                lambda *args: (b"identity", b"p" * 1024),
+                lambda *args: b"psk",
+            ),
+            (
+                lambda *args: (b"identity", b"psk"),
+                lambda *args: b"p" * 1024,
+            ),
+        ]
+
+        for client_callback, server_callback in callbacks:
+            client = self._client_connection(callback=client_callback)
+            server = self._server_connection(callback=server_callback)
+
+            expected_error = callback_exception_type(client, ValueError)
+            with pytest.raises(expected_error):
+                handshake_in_memory(client, server)
+
     def test_server_returns_empty_string_terminates_handshake(self):
         """
         If the server returns empty string from its callback,
@@ -185,10 +266,22 @@ class TestPSK:
 
         handshake_in_memory(client, server)
 
-        client = self._client_connection(callback=client_callback)
-        server = self._server_connection(callback=server_callback, hint=b"")
+    def test_string_inputs_warn_and_are_encoded(self):
+        def server_callback(conn, client_identity):
+            assert client_identity == b"client_identity"
+            return "pre_shared_key"
 
-        handshake_in_memory(client, server)
+        def client_callback(conn, identity_hint):
+            assert identity_hint == b"identity_hint"
+            return ("client_identity", "pre_shared_key")
+
+        with pytest.warns(DeprecationWarning):
+            client = self._client_connection(callback=client_callback)
+            server = self._server_connection(
+                callback=server_callback,
+                hint="identity_hint",
+            )
+            handshake_in_memory(client, server)
 
     def test_non_bytestring_server_identity_hint(self):
         """
@@ -218,8 +311,8 @@ class TestPSK:
 
     def test_non_bytestring_terminates_handshakes(self):
         """
-        If the PSK info is not convertable to bytestrings,
-        the handshake fails.
+        If the PSK info is not convertible to bytestrings,
+        the callback error is propagated and the handshake fails.
         """
 
         def client_callback(*args):
@@ -237,17 +330,20 @@ class TestPSK:
         client = self._client_connection(callback=client_callback)
         server = self._server_connection(callback=bad_server_callback)
 
-        with pytest.raises(Error):
+        expected_error = callback_exception_type(client, TypeError)
+        with pytest.raises(expected_error):
             handshake_in_memory(client, server)
 
         client = self._client_connection(callback=bad_identity_client_callback)
         server = self._server_connection(callback=bad_server_callback)
 
-        with pytest.raises(Error):
+        expected_error = callback_exception_type(client, TypeError)
+        with pytest.raises(expected_error):
             handshake_in_memory(client, server)
 
         client = self._client_connection(callback=bad_psk_client_callback)
         server = self._server_connection(callback=bad_server_callback)
 
-        with pytest.raises(Error):
+        expected_error = callback_exception_type(client, TypeError)
+        with pytest.raises(expected_error):
             handshake_in_memory(client, server)

@@ -1,6 +1,6 @@
 [project]
 name = "pyopenssl-psk"
-version = "1.0.0"
+version = "1.1.0"
 description = "Add PSK support to pyOpenSSL"
 readme = "README.md"
 license = "Apache-2.0"
@@ -26,6 +26,7 @@ authors = [
     { name = "gesslerpd", email = "gesslerpd@users.noreply.github.com" },
 ]
 dependencies = [
+    # Tested with PyOpenSSL 26.2.0 and 26.5.1.
     "pyOpenSSL",
     # Needed for the FFI/LIB bindings used by the PSK callbacks.
     "cryptography>2.2.2",
